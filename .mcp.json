@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "task-manager": {
+      "type": "stdio",
+      "command": "python",
+      "args": ["main.py"]
+    }
+  }
+}
