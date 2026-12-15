@@ -42,4 +42,14 @@ Start your client from the project folder. For other clients, use the full path 
 
 - `main.py` - MCP server and tool definitions
 - `task_service.py` - task logic and storage
-- `models.py` - Pydantic models and validation
+- `models.py` - Pydantic models, validation and error codes
+- `tests/` - pytest tests
+
+## Running tests
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
+The tests use a temporary tasks file, so they never change your `tasks.json`. `tests/test_server.py` starts the real server over stdio and calls its tools.

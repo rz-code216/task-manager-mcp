@@ -1,5 +1,6 @@
 """Pydantic models for the task manager."""
 
+from enum import Enum
 from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
@@ -29,3 +30,14 @@ class Task(BaseModel):
     id: TaskId
     title: Title
     completed: bool = False
+
+
+class ErrorCode(str, Enum):
+    """Error codes returned in {"ok": false, "error": {"code", "hint"}}."""
+
+    INVALID_INPUT = "INVALID_INPUT"
+    TASK_NOT_FOUND = "TASK_NOT_FOUND"
+    STORAGE_READ_FAILED = "STORAGE_READ_FAILED"
+    STORAGE_CORRUPTED = "STORAGE_CORRUPTED"
+    STORAGE_WRITE_FAILED = "STORAGE_WRITE_FAILED"
+    INTERNAL_ERROR = "INTERNAL_ERROR"

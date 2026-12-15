@@ -14,7 +14,7 @@ from typing import Callable
 
 from pydantic import ConfigDict, TypeAdapter, ValidationError, validate_call
 
-from models import MAX_LIMIT, Limit, Offset, Task, TaskId, Title
+from models import MAX_LIMIT, ErrorCode, Limit, Offset, Task, TaskId, Title
 
 # Log to stderr only, so stdout stays free for program output.
 # basicConfig does nothing if logging was already configured elsewhere.
@@ -37,7 +37,7 @@ class TaskNotFoundError(LookupError):
 class StorageError(Exception):
     """Raised when tasks.json cannot be read, parsed or written."""
 
-    def __init__(self, code: str, hint: str) -> None:
+    def __init__(self, code: ErrorCode, hint: str) -> None:
         super().__init__(hint)
         self.code = code
         self.hint = hint
@@ -48,9 +48,9 @@ def _ok(data: object) -> dict:
     return {"ok": True, "data": data}
 
 
-def _error(code: str, hint: str) -> dict:
+def _error(code: ErrorCode, hint: str) -> dict:
     """Build an error result."""
-    return {"ok": False, "error": {"code": code, "hint": hint}}
+    return {"ok": False, "error": {"code": code.value, "hint": hint}}
 
 
 def _describe_validation_error(error: ValidationError, arg_names: list[str] | None = None) -> str:
@@ -80,16 +80,16 @@ def _returns_result(func: Callable[..., object]) -> Callable[..., dict]:
         except ValidationError as e:
             hint = _describe_validation_error(e, arg_names)
             logger.warning("%s: invalid input: %s", func.__name__, hint)
-            return _error("INVALID_INPUT", hint)
+            return _error(ErrorCode.INVALID_INPUT, hint)
         except TaskNotFoundError as e:
             logger.warning("%s: %s", func.__name__, e)
-            return _error("TASK_NOT_FOUND", f"{e}. Call list_tasks to see existing IDs.")
+            return _error(ErrorCode.TASK_NOT_FOUND, f"{e}. Call list_tasks to see existing IDs.")
         except StorageError as e:
             logger.error("%s: %s", func.__name__, e.hint)
             return _error(e.code, e.hint)
         except Exception:
             logger.exception("%s: unexpected error", func.__name__)
-            return _error("INTERNAL_ERROR", "Something unexpected went wrong. Check the logs.")
+            return _error(ErrorCode.INTERNAL_ERROR, "Something unexpected went wrong. Check the logs.")
 
     return wrapper
 
@@ -101,12 +101,12 @@ def _load_tasks() -> list[Task]:
     try:
         raw = TASKS_FILE.read_bytes()
     except OSError as e:
-        raise StorageError("STORAGE_READ_FAILED", f"Could not read {TASKS_FILE.name}: {e.strerror or e}") from e
+        raise StorageError(ErrorCode.STORAGE_READ_FAILED, f"Could not read {TASKS_FILE.name}: {e.strerror or e}") from e
     try:
         return _task_list.validate_json(raw)
     except ValidationError as e:
         raise StorageError(
-            "STORAGE_CORRUPTED",
+            ErrorCode.STORAGE_CORRUPTED,
             f"{TASKS_FILE.name} contains invalid data ({_describe_validation_error(e)}). "
             "Fix the file or reset it to [].",
         ) from e
@@ -117,7 +117,7 @@ def _save_tasks(tasks: list[Task]) -> None:
     try:
         TASKS_FILE.write_bytes(_task_list.dump_json(tasks, indent=4))
     except OSError as e:
-        raise StorageError("STORAGE_WRITE_FAILED", f"Could not write {TASKS_FILE.name}: {e.strerror or e}") from e
+        raise StorageError(ErrorCode.STORAGE_WRITE_FAILED, f"Could not write {TASKS_FILE.name}: {e.strerror or e}") from e
 
 
 @_returns_result
